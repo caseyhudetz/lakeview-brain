@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Lakeview Brain</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root{--bg:#f5f5f7;--card:rgba(255,255,255,.92);--ink:#171719;--muted:#73737a;--line:#e5e5e7;--green:#2f7d50;--purple:#7d5ce7;--blue:#2166f3;--shadow:0 12px 40px rgba(0,0,0,.08)}
+    *{box-sizing:border-box} html,body{height:100%;margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+    body{overflow:hidden}.app{height:100%;display:grid;grid-template-columns:390px 1fr}.panel{z-index:10;background:rgba(248,248,250,.88);backdrop-filter:blur(24px);border-right:1px solid rgba(0,0,0,.08);display:flex;flex-direction:column;min-width:0}.top{padding:24px 22px 16px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}h1{margin:7px 0 4px;font-size:30px;line-height:1.05;letter-spacing:-.04em}.sub{font-size:13px;color:var(--muted)}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.stat{background:white;border:1px solid var(--line);border-radius:16px;padding:14px}.num{font-size:27px;font-weight:700;letter-spacing:-.04em}.lab{font-size:12px;color:var(--muted);margin-top:3px}.tabs{display:flex;gap:7px;padding:0 22px 14px}.tab{appearance:none;border:0;background:#e9e9ec;color:#4d4d53;padding:9px 12px;border-radius:999px;font-weight:600;font-size:12px;cursor:pointer}.tab.active{background:#171719;color:white}.list{overflow:auto;padding:0 14px 90px}.section-label{padding:8px 8px 7px;font-size:12px;font-weight:700;color:var(--muted)}.item{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:14px;margin-bottom:9px;cursor:pointer;transition:.15s ease}.item:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.06)}.row{display:flex;justify-content:space-between;gap:12px}.addr{font-weight:650;font-size:14px;line-height:1.25}.badge{font-size:11px;font-weight:700;white-space:nowrap}.badge.tree{color:var(--green)}.badge.graffiti{color:var(--purple)}.meta{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}.action{display:inline-flex;margin-top:10px;color:var(--blue);font-weight:700;font-size:12px}.empty{padding:30px 16px;color:var(--muted);font-size:13px;line-height:1.5}.footer{position:absolute;bottom:0;left:0;width:390px;padding:12px 22px calc(12px + env(safe-area-inset-bottom));font-size:11px;color:var(--muted);background:linear-gradient(transparent,rgba(248,248,250,.98) 40%)}#map{height:100%;width:100%}.leaflet-control-attribution{font-size:9px}.dot{width:18px;height:18px;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.28)}.dot.tree{background:var(--green)}.dot.graffiti{background:var(--purple)}.leaflet-popup-content-wrapper{border-radius:16px;box-shadow:var(--shadow)}.popup h3{font-size:14px;margin:0 0 6px}.popup p{font-size:12px;margin:4px 0;color:#666;line-height:1.35}.popup a{display:inline-block;margin-top:7px;font-size:12px;font-weight:700;color:var(--blue);text-decoration:none}.loading{position:absolute;top:16px;right:16px;z-index:1000;background:white;border:1px solid var(--line);border-radius:999px;padding:9px 12px;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+    @media(max-width:760px){body{overflow:auto}.app{display:block;height:auto}.panel{height:48vh;border-right:0;border-bottom:1px solid rgba(0,0,0,.08)}#map{height:52vh;position:fixed;bottom:0}.top{padding-top:18px}.footer{display:none}.list{padding-bottom:20px}.app{padding-bottom:52vh}.panel{position:relative;z-index:1001}.loading{position:fixed;top:auto;bottom:16px;right:16px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="top">
+      <div class="eyebrow">44th Ward</div>
+      <h1>Lakeview Brain</h1>
+      <div class="sub" id="updated">Loading Chicago 311…</div>
+      <div class="stats">
+        <div class="stat"><div class="num" id="treeCount">—</div><div class="lab">trees to report</div></div>
+        <div class="stat"><div class="num" id="graffitiCount">—</div><div class="lab">open graffiti</div></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-view="action">Needs action</button>
+      <button class="tab" data-view="graffiti">Graffiti</button>
+      <button class="tab" data-view="all">All</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="footer">Live from Chicago 311 · tree gap radius 100 ft · duplicates suppressed</div>
+  </aside>
+  <main id="map"></main>
+</div>
+<div class="loading" id="loading">Updating live data…</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA='https://data.cityofchicago.org/resource/v6vf-nfxy.json';
+const RADIUS_FT=100;
+const map=L.map('map',{zoomControl:false}).setView([41.9407,-87.6463],14);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap'}).addTo(map);
+let markers=L.layerGroup().addTo(map), state={trees:[],graffiti:[],view:'action'};
+const $=s=>document.querySelector(s);
+function daysAgo(v){if(!v)return null;return Math.max(0,Math.floor((Date.now()-new Date(v).getTime())/86400000))}
+function fmtDate(v){if(!v)return 'Unknown';return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'}).format(new Date(v))}
+function feet(a,b){const R=20902231, p=x=>x*Math.PI/180;const dLat=p(b.lat-a.lat),dLon=p(b.lng-a.lng);const q=Math.sin(dLat/2)**2+Math.cos(p(a.lat))*Math.cos(p(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
+function point(r){const lat=Number(r.latitude),lng=Number(r.longitude);return Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:null}
+async function query(where,limit=5000,order='created_date DESC'){
+  const u=new URL(DATA);u.searchParams.set('$select','sr_number,sr_type,status,created_date,last_modified_date,closed_date,street_address,ward,latitude,longitude,duplicate,parent_sr_number');u.searchParams.set('$where',where);u.searchParams.set('$order',order);u.searchParams.set('$limit',String(limit));
+  const r=await fetch(u);if(!r.ok)throw new Error('Chicago 311 returned '+r.status);return r.json();
+}
+function isDup(r){return r.duplicate===true||r.duplicate==='true'||String(r.status||'').toLowerCase().includes('dup')}
+function srLink(n){return 'https://311.chicago.gov/s/service-request?language=en_US&srNumber='+encodeURIComponent(n||'')}
+async function load(){
+  $('#loading').style.display='block';
+  try{
+    const [removals,plantings,graffiti]=await Promise.all([
+      query("ward=44 AND closed_date IS NOT NULL AND upper(sr_type) like '%TREE%' AND upper(sr_type) like '%REMOV%' AND closed_date >= '2025-01-01T00:00:00'",3000,'closed_date DESC'),
+      query("ward=44 AND upper(sr_type) like '%TREE%' AND upper(sr_type) like '%PLANT%' AND created_date >= '2023-01-01T00:00:00'",5000),
+      query("ward=44 AND upper(sr_type) like '%GRAFFITI%' AND (closed_date IS NULL OR status NOT IN ('Completed','Closed'))",5000)
+    ]);
+    const pp=plantings.filter(r=>!isDup(r)&&point(r)).map(r=>({...r,p:point(r)}));
+    state.trees=removals.filter(r=>!isDup(r)&&point(r)).map(r=>{
+      const p=point(r);let near=null,d=Infinity;for(const q of pp){const x=feet(p,q.p);if(x<d){d=x;near=q}}
+      return {...r,p,nearest:near,distance:d,needsAction:!(near&&d<=RADIUS_FT)};
+    });
+    state.graffiti=graffiti.filter(r=>!isDup(r)&&point(r)).map(r=>({...r,p:point(r)}));
+    $('#treeCount').textContent=state.trees.filter(x=>x.needsAction).length;
+    $('#graffitiCount').textContent=state.graffiti.length;
+    $('#updated').textContent='Live 311 · updated '+new Intl.DateTimeFormat('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}).format(new Date());
+    render();
+  }catch(e){$('#updated').textContent='Could not reach Chicago 311';$('#list').innerHTML='<div class="empty">'+e.message+'<br><br>Reload to try again.</div>';console.error(e)}finally{$('#loading').style.display='none'}
+}
+function markerIcon(type){return L.divIcon({className:'',html:`<div class="dot ${type}"></div>`,iconSize:[18,18],iconAnchor:[9,9]})}
+function popupTree(x){const near=x.nearest&&Number.isFinite(x.distance)?`${Math.round(x.distance)} ft away · ${x.nearest.street_address||'nearby'}`:'None found';return `<div class="popup"><h3>${x.street_address||'Tree removal'}</h3><p>Removal closed ${fmtDate(x.closed_date)}</p><p>${x.needsAction?'No planting request within 100 ft':'Nearby planting request found'}</p><p>Nearest planting: ${near}</p><a href="${srLink(x.sr_number)}" target="_blank">View 311 request →</a></div>`}
+function popupGraffiti(x){return `<div class="popup"><h3>${x.street_address||'Graffiti request'}</h3><p>Open ${daysAgo(x.created_date)} days · ${x.status||'Open'}</p><p>${x.sr_number||''}</p><a href="${srLink(x.sr_number)}" target="_blank">View 311 request →</a></div>`}
+function itemTree(x){return `<div class="item" data-lat="${x.p.lat}" data-lng="${x.p.lng}"><div class="row"><div class="addr">${x.street_address||'Unknown location'}</div><div class="badge tree">TREE GAP</div></div><div class="meta">Removal closed ${fmtDate(x.closed_date)} · no planting request within 100 ft</div><span class="action">Report this one →</span></div>`}
+function itemGraffiti(x){const age=daysAgo(x.created_date);return `<div class="item" data-lat="${x.p.lat}" data-lng="${x.p.lng}"><div class="row"><div class="addr">${x.street_address||'Unknown location'}</div><div class="badge graffiti">${age}D OPEN</div></div><div class="meta">${x.status||'Open'} · ${x.sr_number||''}</div></div>`}
+function render(){
+  markers.clearLayers();let html='';
+  const treeSet=state.view==='graffiti'?[]:state.trees.filter(x=>x.needsAction);
+  const grafSet=state.view==='action'?[]:state.graffiti;
+  if(state.view==='action'){html='<div class="section-label">Tree removals without a nearby planting request</div>'+treeSet.map(itemTree).join('')}
+  if(state.view==='graffiti'){html='<div class="section-label">Open graffiti requests</div>'+grafSet.sort((a,b)=>new Date(a.created_date)-new Date(b.created_date)).map(itemGraffiti).join('')}
+  if(state.view==='all'){html='<div class="section-label">Tree gaps</div>'+treeSet.map(itemTree).join('')+'<div class="section-label">Open graffiti</div>'+grafSet.sort((a,b)=>new Date(a.created_date)-new Date(b.created_date)).map(itemGraffiti).join('')}
+  $('#list').innerHTML=html||'<div class="empty">Nothing needs attention in this view right now.</div>';
+  treeSet.forEach(x=>L.marker(x.p,{icon:markerIcon('tree')}).bindPopup(popupTree(x)).addTo(markers));
+  grafSet.forEach(x=>L.marker(x.p,{icon:markerIcon('graffiti')}).bindPopup(popupGraffiti(x)).addTo(markers));
+  document.querySelectorAll('.item').forEach(el=>el.onclick=()=>{map.flyTo([+el.dataset.lat,+el.dataset.lng],18,{duration:.6})});
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');state.view=b.dataset.view;render()});
+load();
+</script>
+</body>
+</html>
